@@ -1,0 +1,182 @@
+# Build app image → ECR, upgrade ingress-nginx + app Helm releases on EKS (no Terraform apply in CI).
+#
+# Required repository Secrets (Settings → Secrets and variables → Actions → Secrets):
+#   AWS_ACCESS_KEY_ID
+#   AWS_SECRET_ACCESS_KEY
+# Optional:
+#   AWS_SESSION_TOKEN          — if using temporary credentials (e.g. assumed role)
+#
+# Optional repository Variables:
+#   AWS_REGION                 — defaults to us-east-1 (must match Terraform state backend region)
+#   ECR_REPOSITORY_URL         — full image repo URL without tag
+#   ECR_REPOSITORY_NAME        — ECR repo name only if not using ECR_REPOSITORY_URL
+#
+# EKS: the IAM user or role behind these credentials must appear in Terraform
+# eks_cluster_access_principal_arns (run terraform apply). Cluster needs API_AND_CONFIG_MAP auth mode.
+
+name: Deploy to EKS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "helm/**"
+      - ".github/workflows/deploy.yaml"
+
+permissions:
+  contents: read
+
+env:
+  TF_DIR: terraform
+  HELM_APP_RELEASE: express-api
+  HELM_INGRESS_RELEASE: ingress-nginx
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Show AWS identity (must be in eks_cluster_access_principal_arns)
+        run: |
+          echo "Add this Arn to Terraform var eks_cluster_access_principal_arns if Helm cannot reach the cluster."
+          aws sts get-caller-identity
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.2
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.31.0
+
+      - name: Terraform init (remote state, read-only)
+        run: terraform -chdir="${{ env.TF_DIR }}" init -input=false -migrate-state
+
+      - name: Build, push to ECR, Helm upgrade EKS
+        env:
+          ECR_REPOSITORY_URL_VAR: ${{ vars.ECR_REPOSITORY_URL }}
+          ECR_REPOSITORY_NAME_VAR: ${{ vars.ECR_REPOSITORY_NAME }}
+        run: |
+          set -euo pipefail
+          TF_DIR="${{ env.TF_DIR }}"
+          ACM_FILE=""
+
+          ecr_repo_from_tfvars() {
+            local tf="$TF_DIR/terraform.tfvars"
+            local p="eks-track" e="dev" line
+            [[ -f "$tf" ]] || { echo "${p}-${e}-express-api"; return; }
+            while IFS= read -r line || [[ -n "$line" ]]; do
+              if [[ "$line" =~ ^[[:space:]]*project[[:space:]]*=[[:space:]]*\"([^\"]+)\" ]]; then p="${BASH_REMATCH[1]}"; fi
+              if [[ "$line" =~ ^[[:space:]]*environment[[:space:]]*=[[:space:]]*\"([^\"]+)\" ]]; then e="${BASH_REMATCH[1]}"; fi
+            done <"$tf"
+            echo "${p}-${e}-express-api"
+          }
+
+          REGION=$(terraform -chdir="$TF_DIR" output -raw aws_region)
+          CLUSTER=$(terraform -chdir="$TF_DIR" output -raw eks_cluster_name)
+          export AWS_REGION="$REGION"
+          export AWS_DEFAULT_REGION="$REGION"
+
+          if [[ -n "${ECR_REPOSITORY_URL_VAR:-}" ]]; then
+            ECR_URL="$ECR_REPOSITORY_URL_VAR"
+          else
+            ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+            if [[ -n "${ECR_REPOSITORY_NAME_VAR:-}" ]]; then
+              REPO="$ECR_REPOSITORY_NAME_VAR"
+            else
+              REPO=$(ecr_repo_from_tfvars)
+            fi
+            ECR_URL="${ACCOUNT}.dkr.ecr.${REGION}.amazonaws.com/${REPO}"
+          fi
+
+          IMAGE_TAG="${GITHUB_SHA}"
+          REGISTRY_HOST="${ECR_URL%%/*}"
+
+          echo "REGION=$REGION CLUSTER=$CLUSTER"
+          echo "ECR_URL=$ECR_URL TAG=$IMAGE_TAG"
+
+          ACM_ARN=$(terraform -chdir="$TF_DIR" output -raw acm_wildcard_certificate_arn 2>/dev/null || true)
+
+          aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "$REGISTRY_HOST"
+
+          docker buildx build --platform linux/amd64 \
+            -t "${ECR_URL}:${IMAGE_TAG}" \
+            --push \
+            app/
+
+          aws eks update-kubeconfig --region "$REGION" --name "$CLUSTER"
+
+          echo "Checking EKS API auth before Helm..."
+          if ! kubectl get namespace kube-system --request-timeout=60s >/dev/null 2>&1; then
+            echo "::error::EKS API rejected credentials. Add the Arn from 'Show AWS identity' to eks_cluster_access_principal_arns and terraform apply. Ensure cluster uses API_AND_CONFIG_MAP (see terraform/modules/eks)."
+            exit 1
+          fi
+
+          helm dependency update helm/ingress-nginx
+          INGRESS_EXTRA=()
+          if [[ -n "$ACM_ARN" && "$ACM_ARN" != "null" ]]; then
+            ACM_FILE=$(mktemp)
+            {
+              printf '%s\n' \
+                'ingress-nginx:' \
+                '  controller:' \
+                '    service:' \
+                '      targetPorts:' \
+                '        https: http' \
+                '      annotations:' \
+                '        service.beta.kubernetes.io/aws-load-balancer-type: "nlb"' \
+                '        service.beta.kubernetes.io/aws-load-balancer-backend-protocol: "http"' \
+                '        service.beta.kubernetes.io/aws-load-balancer-ssl-ports: "https"'
+              printf '        service.beta.kubernetes.io/aws-load-balancer-ssl-cert: "%s"\n' "$ACM_ARN"
+            } >"$ACM_FILE"
+            INGRESS_EXTRA=(-f "$ACM_FILE")
+            echo "Using ACM on ingress NLB."
+          fi
+
+          helm upgrade --install "${{ env.HELM_INGRESS_RELEASE }}" helm/ingress-nginx \
+            --namespace ingress-nginx \
+            --create-namespace \
+            -f helm/ingress-nginx/values.yaml \
+            "${INGRESS_EXTRA[@]}" \
+            --wait --timeout 15m
+
+          helm upgrade --install "${{ env.HELM_APP_RELEASE }}" helm/app \
+            --namespace apps \
+            --create-namespace \
+            --set "image.repository=${ECR_URL}" \
+            --set "image.tag=${IMAGE_TAG}" \
+            --set image.pullPolicy=Always \
+            --set ingress.enabled=true \
+            --set ingress.sslRedirect=true
+
+          kubectl wait --for=condition=available \
+            -n apps deployment \
+            -l "app.kubernetes.io/instance=${{ env.HELM_APP_RELEASE }}" \
+            --timeout=300s
+
+          [[ -n "$ACM_FILE" ]] && rm -f "$ACM_FILE"
+
+          echo "Deployed ${ECR_URL}:${IMAGE_TAG} to ${CLUSTER}"

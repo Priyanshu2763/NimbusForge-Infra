@@ -1,0 +1,16 @@
+# Dependencies are installed inside the image; keep host copy out of context.
+node_modules
+
+# Secrets and local env — pass at runtime: docker run -e PORT=3000 ...
+.env
+.env.*
+!.env.example
+
+# Git and editor noise
+.git
+.gitignore
+.cursor
+*.md
+
+npm-debug.log
+.DS_Store

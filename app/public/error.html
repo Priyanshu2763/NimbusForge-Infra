@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Error - Page Not Found</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: white;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 900px;
+            display: flex;              /* Make one row */
+            align-items: center;
+            justify-content: center;
+            gap: 60px;
+        }
+
+        .image-box img {
+            width: 300px;              /* Bigger image */
+            border-radius: 15px;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.4);
+            transition: 0.4s ease;
+        }
+
+        /* Hover effect */
+        .image-box img:hover {
+            transform: translateY(-15px) scale(1.05);
+            box-shadow: 0 25px 40px rgba(0,0,0,0.6);
+        }
+
+        .text-box h1 {
+            font-size: 100px;          /* Bigger 404 */
+            margin: 0;
+        }
+
+        .text-box h2 {
+            margin: 10px 0;
+        }
+
+        .text-box p {
+            margin: 20px 0;
+            font-size: 16px;
+        }
+
+        a {
+            text-decoration: none;
+            background-color: white;
+            color: #764ba2;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        a:hover {
+            background-color: #f2f2f2;
+        }
+/* ===== MOBILE FIX (DO NOT CHANGE UI) ===== */
+@media (max-width: 768px) {
+
+    body {
+        height: auto;              /* prevent vertical cut */
+        padding: 30px 15px;
+    }
+
+    .container {
+        flex-direction: column;   /* stack image + text */
+        gap: 30px;
+        max-width: 100%;
+    }
+
+    .image-box img {
+        width: 90%;               /* responsive image */
+        max-width: 320px;
+    }
+
+    .text-box h1 {
+        font-size: 70px;          /* scale 404 */
+    }
+}
+    </style>
+</head>
+<body>
+
+    <div class="container">
+
+        <!-- Image -->
+        <div class="image-box">
+            <img src="/img1.png" alt="Error Image">
+        </div>
+
+        <!-- Text -->
+        <div class="text-box">
+            <h1>404</h1>
+            <h2>Oops! Page Not Found</h2>
+            <p>The page you are looking for might have been removed or does not exist.</p>
+            <a href="/">Go Back Home</a>
+        </div>
+
+    </div>
+
+</body>
+</html>

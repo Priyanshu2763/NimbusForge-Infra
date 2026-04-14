@@ -1,0 +1,18 @@
+# Merge after Terraform issues the certificate, e.g.:
+#   helm upgrade ... -f values.yaml -f values-acm.local.yaml
+#   cp values-acm.sample.yaml values-acm.local.yaml  # gitignore *.local.yaml if needed
+#
+# ARN:
+#   terraform output -raw acm_wildcard_certificate_arn
+#
+# Deep-merge with values.yaml keeps other keys; this file only adds the ACM annotation.
+ingress-nginx:
+  controller:
+    service:
+      targetPorts:
+        https: http
+      annotations:
+        service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+        service.beta.kubernetes.io/aws-load-balancer-backend-protocol: "http"
+        service.beta.kubernetes.io/aws-load-balancer-ssl-ports: "https"
+        service.beta.kubernetes.io/aws-load-balancer-ssl-cert: "arn:aws:acm:REGION:ACCOUNT:certificate/CERTIFICATE-ID"

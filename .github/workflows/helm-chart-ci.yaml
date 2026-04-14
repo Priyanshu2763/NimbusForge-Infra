@@ -1,0 +1,27 @@
+name: Helm charts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "helm/**"
+      - ".github/workflows/helm-chart-ci.yaml"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.2
+
+      - name: Lint app chart
+        run: helm lint helm/app
+
+      - name: Build dependencies and lint ingress wrapper
+        run: |
+          helm dependency update helm/ingress-nginx
+          helm lint helm/ingress-nginx

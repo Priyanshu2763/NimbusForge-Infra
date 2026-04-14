@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="This or That — A fun, scrapbook-style personality quiz. Pick your favourites and discover who you really are!" />
+  <title>This or That ✨</title>
+  <link rel="stylesheet" href="style1.css" />
+  <!-- Favicon emoji -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>" />
+</head>
+<body>
+
+<!-- ── Decorative Background Stickers ─────────────────────── -->
+<div class="deco-stickers" aria-hidden="true">
+  <span class="deco-sticker">🌸</span>
+  <span class="deco-sticker">⭐</span>
+  <span class="deco-sticker">🌿</span>
+  <span class="deco-sticker">🎀</span>
+  <span class="deco-sticker">💛</span>
+  <span class="deco-sticker">🌙</span>
+</div>
+
+<!-- ── Splash Screen ───────────────────────────────────────── -->
+<div id="splash" role="status" aria-live="polite">
+  <div class="splash-title">This or That</div>
+  <div class="splash-sub">Discover your true vibe ✨</div>
+  <div class="splash-stickers" aria-hidden="true">
+    <span class="splash-sticker">🏖️</span>
+    <span class="splash-sticker">🍕</span>
+    <span class="splash-sticker">🌙</span>
+    <span class="splash-sticker">🚀</span>
+  </div>
+</div>
+
+<!-- ── Floating Controls (Sound + Dark Mode) ──────────────── -->
+<div class="floating-controls">
+  <button class="icon-btn" id="dark-btn" onclick="toggleDark()" title="Toggle dark mode" aria-label="Toggle dark mode">
+    <span id="dark-icon">🌙</span>
+  </button>
+  <button class="icon-btn" id="sound-btn" onclick="toggleSound()" title="Toggle ambient sound" aria-label="Enable sound">
+    <span id="sound-icon">🔇</span>
+  </button>
+</div>
+
+<!-- ── Top Bar ─────────────────────────────────────────────── -->
+<header class="topbar">
+  <div class="topbar-logo">
+    This or That <span>✨</span>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════════
+     GAME SCREEN
+     ═══════════════════════════════════════════════════════════ -->
+<main id="game-screen" class="hidden" role="main">
+
+  <!-- Progress -->
+  <div class="progress-wrapper" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-meta">
+      <span id="q-counter" aria-live="polite">1 / 20</span>
+      <span class="q-cat" id="q-category">Travel</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Question heading -->
+  <div class="q-header" aria-hidden="true">
+    Would you rather…
+  </div>
+
+  <!-- Cards Arena -->
+  <div id="arena" aria-live="polite" aria-label="Choose between two options">
+
+    <!-- Card A -->
+    <article class="card" id="card-a"
+      onclick="choose('a')"
+      role="button" tabindex="0"
+      onkeydown="if(event.key==='Enter'||event.key===' ')choose('a')"
+      aria-label="Option A">
+      <div class="card-img" id="img-a" role="img"></div>
+      <div class="card-body">
+        <div class="card-label" id="label-a"></div>
+        <div class="card-tap-hint">Tap to choose →</div>
+      </div>
+    </article>
+
+    <!-- OR Badge -->
+    <div class="or-container" aria-hidden="true">
+      <div id="or-badge">OR</div>
+    </div>
+
+    <!-- Card B -->
+    <article class="card" id="card-b"
+      onclick="choose('b')"
+      role="button" tabindex="0"
+      onkeydown="if(event.key==='Enter'||event.key===' ')choose('b')"
+      aria-label="Option B">
+      <div class="card-img" id="img-b" role="img"></div>
+      <div class="card-body">
+        <div class="card-label" id="label-b"></div>
+        <div class="card-tap-hint">Tap to choose →</div>
+      </div>
+    </article>
+
+  </div><!-- /arena -->
+
+</main>
+
+<!-- ═══════════════════════════════════════════════════════════
+     RESULT SCREEN
+     ═══════════════════════════════════════════════════════════ -->
+<section id="result-screen" class="hidden" role="main" aria-label="Your results">
+
+  <!-- Confetti -->
+  <div class="confetti-wrap" aria-hidden="true">
+    <div class="confetti-piece"></div>
+    <div class="confetti-piece"></div>
+    <div class="confetti-piece"></div>
+    <div class="confetti-piece"></div>
+    <div class="confetti-piece"></div>
+    <div class="confetti-piece"></div>
+    <div class="confetti-piece"></div>
+    <div class="confetti-piece"></div>
+    <div class="confetti-piece"></div>
+    <div class="confetti-piece"></div>
+    <div class="confetti-piece"></div>
+    <div class="confetti-piece"></div>
+  </div>
+
+  <!-- Header -->
+  <div class="result-header">
+    <div class="result-eyebrow">You are…</div>
+    <div class="result-title">Your Personality Result</div>
+  </div>
+
+  <!-- Personality Card -->
+  <div class="personality-card">
+    <div id="personality-label"></div>
+    <p id="personality-desc"></p>
+  </div>
+
+  <!-- Choices Grid -->
+  <div class="choices-section">
+    <div class="choices-heading">✦ Your Picks ✦</div>
+    <div id="choices-grid"></div>
+  </div>
+
+  <!-- Restart -->
+  <button class="btn-restart" onclick="restartGame()">
+    🔄 Play Again
+  </button>
+
+</section>
+
+<script src="script1.js"></script>
+</body>
+</html>
